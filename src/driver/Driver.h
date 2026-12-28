@@ -45,7 +45,7 @@
 #define LDL_UPDATE_INTERVAL_MS 33u
 
 /* While the host controls the lights, the frame is re-sent this often. */
-#define LDL_KEEPALIVE_MS 1000u
+#define LDL_KEEPALIVE_MS 500u
 
 /* How often, while Aurora runs on a set profile, the keyboard is checked for a switch to another. */
 #define LDL_PROFILE_CHECK_MS 1000u

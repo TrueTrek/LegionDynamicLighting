@@ -206,15 +206,15 @@ function Invoke-Checks {
         $path = '\\?\' + ($device.InstanceId -replace '\\', '#') + '#' + $HidInterface
         $vendor = 0
         $length = 0
-        if ([LdlNative]::TryGetHidInfo($path, [ref]$vendor, [ref]$length) -and $vendor -eq 0x048D -and $length -eq 960) {
+        if ([LdlNative]::TryGetHidInfo($path, [ref]$vendor, [ref]$length) -and $vendor -eq 0x048D -and $device.InstanceId -match 'PID_600B') {
             $keyboard = $device
             break
         }
     }
     if ($keyboard) {
-        Write-Pass "Spectrum per-key RGB keyboard found ($($keyboard.InstanceId))"
+        Write-Pass "ITE 8291 keyboard found ($($keyboard.InstanceId))"
     } else {
-        Write-Fail 'No Spectrum per-key RGB keyboard found (a HID device with vendor 048D and 960-byte feature reports)'
+        Write-Fail 'No ITE 8291 keyboard found (048D:600B)'
         $failed++
     }
 

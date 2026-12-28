@@ -14,7 +14,6 @@
 
 typedef struct _KEYBOARD {
     HANDLE Handle;                 /* INVALID_HANDLE_VALUE when closed */
-    UCHAR Packet[SP_REPORT_LEN];   /* scratch buffer for one feature report */
 } KEYBOARD, *PKEYBOARD;
 
 /* Marks the keyboard closed. Call once before anything else. */
@@ -25,8 +24,8 @@ BOOL KeyboardOpen(_Inout_ PKEYBOARD Keyboard);
 
 VOID KeyboardClose(_Inout_ PKEYBOARD Keyboard);
 
-/* Reads the key grid and the extra lamps. */
-BOOL KeyboardReadKeyMap(_Inout_ PKEYBOARD Keyboard, _Out_ sp_keymap *KeyMap);
+/* Fills the lamp table for this keyboard. */
+VOID KeyboardBuildLamps(_In_ const sp_geometry *Geometry, _Out_ la_array *Lamps);
 
 /* Reads the lighting profile the keyboard is showing (1 to 6 on Lenovo's software). */
 BOOL KeyboardGetProfile(_Inout_ PKEYBOARD Keyboard, _Out_ UCHAR *Profile);

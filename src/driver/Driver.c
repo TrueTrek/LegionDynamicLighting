@@ -154,7 +154,8 @@ static VOID StartAurora(_Inout_ PDEVICE_CONTEXT Context)
 {
     UCHAR profile;
 
-    if (Context->AuroraRunning || Context->Keyboard.Handle == INVALID_HANDLE_VALUE) {
+    if (Context->AuroraRunning ||
+        (Context->Keyboard.Handle == INVALID_HANDLE_VALUE && !KeyboardOpen(&Context->Keyboard))) {
         return;
     }
     if (Context->ConfiguredProfile != LDL_PROFILE_ACTIVE) {
@@ -193,6 +194,7 @@ static VOID StopAurora(_Inout_ PDEVICE_CONTEXT Context)
             KeyboardShowProfile(&Context->Keyboard, Context->ShownProfile);
         }
     }
+    KeyboardClose(&Context->Keyboard);
     Context->AuroraRunning = FALSE;
     Context->FrameDirty = FALSE;
 }
@@ -229,7 +231,11 @@ static VOID SendFrame(_Inout_ PDEVICE_CONTEXT Context)
         return;
     }
     KeepAuroraProfile(Context);
-    KeyboardSendFrame(&Context->Keyboard, &Context->Lamps);
+    if (!KeyboardSendFrame(&Context->Keyboard, &Context->Lamps)) {
+        KeyboardClose(&Context->Keyboard); /* the next frame opens it again */
+        Context->AuroraRunning = FALSE;
+        return;
+    }
     Context->FrameDirty = FALSE;
     Context->LastSendMs = GetTickCount64();
     WdfTimerStart(Context->Timer, WDF_REL_TIMEOUT_IN_MS(LDL_KEEPALIVE_MS));
@@ -271,7 +277,6 @@ NTSTATUS EvtDevicePrepareHardware(_In_ WDFDEVICE Device, _In_ WDFCMRESLIST Resou
                                   _In_ WDFCMRESLIST ResourcesTranslated)
 {
     PDEVICE_CONTEXT context = GetDeviceContext(Device);
-    sp_keymap keyMap;
     NTSTATUS status = STATUS_SUCCESS;
 
     UNREFERENCED_PARAMETER(ResourcesRaw);
@@ -279,18 +284,12 @@ NTSTATUS EvtDevicePrepareHardware(_In_ WDFDEVICE Device, _In_ WDFCMRESLIST Resou
 
     ReadSettings(context);
 
+    /* The keyboard is opened only while Windows controls the lights. */
     WdfWaitLockAcquire(context->Lock, NULL);
-    if (!KeyboardOpen(&context->Keyboard)) {
-        status = STATUS_DEVICE_NOT_CONNECTED;
-    } else if (!KeyboardReadKeyMap(&context->Keyboard, &keyMap) ||
-               sp_build_lamps(&keyMap, &context->Geometry, &context->Lamps) == 0) {
-        KeyboardClose(&context->Keyboard);
-        status = STATUS_DEVICE_DATA_ERROR;
-    } else {
-        la_reset(&context->Lamps);
-        context->AuroraRunning = FALSE;
-        context->FrameDirty = FALSE;
-    }
+    KeyboardBuildLamps(&context->Geometry, &context->Lamps);
+    la_reset(&context->Lamps);
+    context->AuroraRunning = FALSE;
+    context->FrameDirty = FALSE;
     WdfWaitLockRelease(context->Lock);
 
     return status;
